@@ -18,7 +18,7 @@ def check_password():
     return False
 
 if check_password():
-    # --- SHARED NAVIGATION ---
+    # --- NAVIGATION ---
     with st.sidebar:
         st.title("💎 JDS Master Menu")
         page = st.radio("Go To:", ["1. Metal Weight Tracker", "2. Setter Stone Ledger"])
@@ -30,16 +30,12 @@ if check_password():
     # --- SECTION 1: METAL WEIGHT TRACKER (GHAT) ---
     if page == "1. Metal Weight Tracker":
         st.header("📦 Metal Weight & Loss Tracker (Ghat)")
-        
-        # Original Links for Ghat
         ISSUE_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=0&single=true&output=csv"
         RETURN_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=188156349&single=true&output=csv"
 
         @st.cache_data(ttl=60) 
         def load_ghat_data():
-            df_i = pd.read_csv(ISSUE_URL, skiprows=1)
-            df_r = pd.read_csv(RETURN_URL, skiprows=1)
-            return df_i, df_r
+            return pd.read_csv(ISSUE_URL, skiprows=1), pd.read_csv(RETURN_URL, skiprows=1)
 
         try:
             df_i, df_r = load_ghat_data()
@@ -47,9 +43,7 @@ if check_password():
             df_r['RECEIVE DATE'] = pd.to_datetime(df_r['RECEIVE DATE'], dayfirst=True, errors='coerce')
 
             with st.sidebar:
-                st.subheader("Ghat Filters")
-                worker_list = sorted(df_i['EMPLOYEE NAME'].dropna().unique())
-                sel_worker = st.selectbox("👤 Select Worker", worker_list, key="ghat_worker")
+                sel_worker = st.selectbox("👤 Select Worker", sorted(df_i['EMPLOYEE NAME'].dropna().unique()), key="ghat_worker")
                 ghat_date = st.date_input("📅 Date Range", [], format="DD/MM/YYYY", key="ghat_date_range")
 
             if len(ghat_date) == 2:
@@ -57,12 +51,11 @@ if check_password():
                 wi = df_i[(df_i['EMPLOYEE NAME'] == sel_worker) & (df_i['ISSUE DATE'].between(start, end))].copy()
                 wr = df_r[(df_r['EMPLOYEE NAME'] == sel_worker) & (df_r['RECEIVE DATE'].between(start, end))].copy()
 
-                # --- METAL BALANCE LOGIC (Sajawat & Ikattha) ---
+                # --- LOSS LOGIC ---
                 total_issue = pd.to_numeric(wi['ISSUE WT'], errors='coerce').sum()
                 saj_ret = pd.to_numeric(wr[wr['WORK TYPE'] == 'SAJAWAT']['RETURN WT'], errors='coerce').sum()
                 ika_ret = pd.to_numeric(wr[wr['WORK TYPE'] == 'IKATTHA']['RETURN WT'], errors='coerce').sum()
                 loose = pd.to_numeric(wr[wr['METAL TYPE'] == 'LOOSE METAL']['RETURN WT'], errors='coerce').sum()
-                
                 loss_saj = saj_ret * 0.012
                 loss_ika = ika_ret * 0.008
                 total_loss = loss_saj + loss_ika
@@ -77,32 +70,24 @@ if check_password():
                 m4.metric("Metal Balance", f"{balance:.3f}g", delta_color="inverse")
 
                 st.divider()
-                col_a, col_b = st.columns(2)
-                with col_a:
-                    st.subheader("📤 Issue Details")
-                    st.dataframe(wi[['ISSUE DATE', 'BAG NO', 'METAL TYPE', 'ISSUE WT']], hide_index=True, use_container_width=True)
-                with col_b:
-                    st.subheader("📥 Return Details")
-                    st.dataframe(wr[['RECEIVE DATE', 'BAG NO', 'WORK TYPE', 'RETURN WT']], hide_index=True, use_container_width=True)
-            else:
-                st.warning("Please select a Start and End date in the sidebar.")
-        except Exception as e:
-            st.error(f"Ghat Data Error: {e}")
+                st.subheader("📤 Issue History")
+                st.dataframe(wi[['ISSUE DATE', 'BAG NO', 'METAL TYPE', 'ISSUE WT']], hide_index=True, use_container_width=True)
+                
+                st.subheader("📥 Return History (Sajawat & Ikattha)")
+                st.dataframe(wr[['RECEIVE DATE', 'BAG NO', 'WORK TYPE', 'RETURN WT']], hide_index=True, use_container_width=True)
+            else: st.warning("Please select a date range.")
+        except Exception as e: st.error(f"Ghat Error: {e}")
 
     # --- SECTION 2: SETTER STONE LEDGER ---
     elif page == "2. Setter Stone Ledger":
         st.header("🔨 Setter Stone & Labor Ledger")
-        
-        SETTING_DB_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=241588065&single=true&output=csv" 
+        SETTING_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=241588065&single=true&output=csv" 
         UOM_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR57v8Oxt0pc5UQ7Zggjwa-kb6iG7a-uiWRbiOhPUG-glfJk6uiNyfKEasrphRe7QBsZeGQtdl85fxe/pub?gid=644202337&single=true&output=csv"
         HELPER_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=131676921&single=true&output=csv"
 
         @st.cache_data(ttl=60)
         def load_setter_data():
-            db = pd.read_csv(SETTING_DB_URL, skiprows=1)
-            uom = pd.read_csv(UOM_URL)
-            helper = pd.read_csv(HELPER_URL, skiprows=1)
-            return db, uom, helper
+            return pd.read_csv(SETTING_URL, skiprows=1), pd.read_csv(UOM_URL), pd.read_csv(HELPER_URL, skiprows=1)
 
         try:
             db, uom, helper = load_setter_data()
@@ -111,7 +96,6 @@ if check_password():
             name_to_id = dict(zip(setter_map['NAME'], setter_map['ID']))
 
             with st.sidebar:
-                st.subheader("Setter Filters")
                 sel_setter = st.selectbox("👤 Select Setter", sorted(db['EMPLOYEE NAME'].dropna().unique()), key="set_worker")
                 set_date = st.date_input("📅 Date Range", [], format="DD/MM/YYYY", key="set_date_range")
 
@@ -122,36 +106,27 @@ if check_password():
                 sdf['ISSUE DATE'] = pd.to_datetime(sdf['ISSUE DATE'], dayfirst=True, errors='coerce')
                 sdf = sdf[sdf['ISSUE DATE'].between(start_s, end_s)]
 
-                # Labor Logic
-                def calc_labor(row, sid, uom_df):
-                    uom_rates = uom_df.set_index('SETTER')
-                    mapping = {'RD PCS': 'RD PCS NORMAL SET', 'C/S PCS': 'C/S PCS', 'BT PCS': 'BT PCS'}
-                    total = 0
-                    for col_db, row_uom in mapping.items():
-                        qty = pd.to_numeric(row[col_db], errors='coerce')
-                        if pd.notnull(qty) and sid in uom_rates.columns:
-                            total += qty * pd.to_numeric(uom_rates.loc[row_uom, sid], errors='coerce')
-                    return total
-                sdf['LABOR EARNED'] = sdf.apply(lambda r: calc_labor(r, sid, uom), axis=1)
+                # --- CALC SAJAWAT & IKATTHA LOSS ---
+                saj_ret = pd.to_numeric(sdf[sdf['SETTING TYPE'] == 'SAJAWAT']['RETURN WT'], errors='coerce').sum()
+                ika_ret = pd.to_numeric(sdf[sdf['SETTING TYPE'] == 'IKATTHA']['RETURN WT'], errors='coerce').sum()
+                loss_saj = saj_ret * 0.012
+                loss_ika = ika_ret * 0.008
+                total_loss = loss_saj + loss_ika
 
-                # Summary Metrics
-                s1, s2, s3 = st.columns(3)
-                t_lab = sdf['LABOR EARNED'].sum()
-                t_cash = pd.to_numeric(sdf['CASH PAID'], errors='coerce').sum()
-                s1.metric("Total Labor", f"₹{t_lab:,.2f}")
-                s2.metric("Cash Paid", f"₹{t_cash:,.2f}")
-                s3.metric("Payable", f"₹{t_lab - t_cash:,.2f}")
+                # Metrics
+                m1, m2, m3, m4 = st.columns(4)
+                total_iss = pd.to_numeric(sdf['ISSUE WT'], errors='coerce').sum()
+                total_ret = pd.to_numeric(sdf['RETURN WT'], errors='coerce').sum()
+                m1.metric("Total Issued", f"{total_iss:.3f}g")
+                m2.metric("Total Returned", f"{total_ret:.3f}g")
+                m3.metric("Allowed Loss", f"{total_loss:.3f}g")
+                m4.metric("Metal Balance", f"{(total_iss - total_ret - total_loss):.3f}g")
 
-                # Stone Balance Table
                 st.divider()
-                st.subheader("💎 Stone Weight Balance")
+                st.subheader("📤 Stone Issue Details")
                 st.dataframe(sdf[['ISSUE DATE', 'BAG NO', 'RD WT', 'C/S WT', 'BROKEN WT']], hide_index=True, use_container_width=True)
 
-                # Full History Table
-                st.subheader("📂 Full History (Issue & Return)")
-                hist_cols = ['ISSUE DATE', 'BAG NO', 'ISSUE WT', 'RETURN DATE', 'RETURN WT', 'LOSS', 'LABOR EARNED']
-                st.dataframe(sdf[hist_cols], hide_index=True, use_container_width=True)
-            else:
-                st.warning("Please select a Start and End date in the sidebar.")
-        except Exception as e:
-            st.error(f"Setter Data Error: {e}")
+                st.subheader("📥 Job Return Details (Sajawat & Ikattha)")
+                st.dataframe(sdf[['RETURN DATE', 'BAG NO', 'SETTING TYPE', 'RETURN WT', 'LOSS']], hide_index=True, use_container_width=True)
+            else: st.warning("Please select a date range.")
+        except Exception as e: st.error(f"Setter Error: {e}")
