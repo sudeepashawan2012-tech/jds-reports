@@ -1,38 +1,36 @@
 import streamlit as st
 import pandas as pd
-from datetime import datetime
 
 st.set_page_config(page_title="JDS Jewelry Live", layout="wide")
 
 def check_password():
     """Returns True if the user had the correct password."""
-    def password_entered():
-        # This matches the key we will set in Streamlit Cloud Secrets
-        if st.session_state["password"] == st.secrets["APP_PASSWORD"]:
-            st.session_state["password_correct"] = True
-            del st.session_state["password"]  # Remove password from memory
-        else:
-            st.session_state["password_correct"] = False
-
     if "password_correct" not in st.session_state:
-        # First run, show input for password
-        st.title("🔒 JDS Private Access")
-        st.text_input("Please enter the Workshop Password", type="password", on_change=password_entered, key="password")
-        return False
-    elif not st.session_state["password_correct"]:
-        # Password incorrect, show input + error
-        st.title("🔒 JDS Private Access")
-        st.text_input("Please enter the Workshop Password", type="password", on_change=password_entered, key="password")
-        st.error("😕 Incorrect Password. Please contact the administrator.")
-        return False
-    else:
-        # Password correct
+        st.session_state["password_correct"] = False
+
+    # If already logged in, don't show the login screen again
+    if st.session_state["password_correct"]:
         return True
 
-# --- ONLY RUN THE REST OF THE APP IF PASSWORD IS CORRECT ---
+    st.title("🔒 JDS Private Access")
+    
+    # Password Input
+    pwd = st.text_input("Enter Workshop Password", type="password")
+    
+    # MOBILE FIX: Added a physical Login button
+    if st.button("Login"):
+        if pwd == st.secrets["APP_PASSWORD"]:
+            st.session_state["password_correct"] = True
+            st.rerun() # Refresh to show the app immediately
+        else:
+            st.error("😕 Incorrect Password")
+            
+    return False
+
+# --- THE APP ONLY LOADS DATA AFTER LOGIN ---
 if check_password():
     
-    # --- YOUR LIVE LINKS ---
+    # SPEED FIX: These links are only called AFTER you login
     ISSUE_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=0&single=true&output=csv"
     RETURN_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGN3PUOJqkRMHhwpABQtWHltXc_XwPQ9JJMSvTJYk6zvQqSNdXADcMV7LLR4IcXBEKrvJMmh8tQsY/pub?gid=188156349&single=true&output=csv"
 
@@ -43,9 +41,14 @@ if check_password():
         return pd.read_csv(url, skiprows=1)
 
     try:
-        df_i = load_data(ISSUE_URL)
-        df_r = load_data(RETURN_URL)
+        # Show a spinner so you know it's working
+        with st.spinner('Fetching latest jewelry data...'):
+            df_i = load_data(ISSUE_URL)
+            df_r = load_data(RETURN_URL)
 
+        # ... (Rest of your calculation and display code remains exactly the same) ...
+        # (Make sure to include your date formatting and table logic here)
+        
         df_i['ISSUE DATE'] = pd.to_datetime(df_i['ISSUE DATE'], dayfirst=True, errors='coerce')
         df_r['RECEIVE DATE'] = pd.to_datetime(df_r['RECEIVE DATE'], dayfirst=True, errors='coerce')
 
@@ -60,7 +63,6 @@ if check_password():
             wi = df_i[(df_i['EMPLOYEE NAME'] == selected_worker) & (df_i['ISSUE DATE'].between(start, end))].copy()
             wr = df_r[(df_r['EMPLOYEE NAME'] == selected_worker) & (df_r['RECEIVE DATE'].between(start, end))].copy()
 
-            # Calculations
             total_issue = wi['ISSUE WT'].sum()
             metal_return = wr[wr['METAL TYPE'] == 'LOOSE METAL']['RETURN WT'].sum()
             sajawat_wt = wr[wr['WORK TYPE'] == 'SAJAWAT']['RETURN WT'].sum()
